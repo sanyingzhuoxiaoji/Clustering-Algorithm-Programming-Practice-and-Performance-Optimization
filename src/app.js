@@ -119,7 +119,7 @@
     event?.preventDefault();pause();
     const p=params();
     el('params').inert=true;el('apply').textContent='计算中…';
-    try { display(await run(p)); }
+    try { el('notice').hidden=true; display(await run(p)); }
     catch(e){notify('运行失败：'+e.message,true);}
     finally {el('params').inert=false;el('apply').textContent='运行聚类';}
   }

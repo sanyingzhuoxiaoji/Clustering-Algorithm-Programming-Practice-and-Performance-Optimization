@@ -1,4 +1,5 @@
 *{box-sizing:border-box}
+.expPick{display:flex;align-items:end;flex-wrap:wrap;gap:14px;margin:22px 0 14px}.expPick input{width:90px}.expPick button{font-size:14px}.expLine{display:flex;align-items:center;justify-content:space-between;margin:25px 0 12px;gap:10px;flex-wrap:wrap}#go{color:white;background:#205ec4}#expPlot,#expTable{overflow:auto;background:white;border-radius:8px;margin-bottom:18px}#expPlot svg{display:block;min-width:990px;width:100%}#expTable table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px}#expTable th,#expTable td{padding:10px;text-align:right;border-bottom:1px solid #e5ebf2}#expTable th{background:#e7eef9}#expTable tr:hover{background:#f5f8fd}
 :root{color:#172b45;background:#f3f6fa;font:14px/1.55 'Segoe UI','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums;--line:#d7e0ea;--blue:#205ec4;--quiet:#526982;accent-color:var(--blue);scrollbar-color:#a5b4c5 #ecf1f7}
 ::selection{background:#cfe3ff}body,h1,h2,p{margin:0}[hidden]{display:none!important}
 button,input,select{font:inherit;color:inherit;border:1px solid #c8d4e2;border-radius:6px;background:white;min-width:0;padding:7px 10px;caret-color:var(--blue)}
