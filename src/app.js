@@ -10,7 +10,7 @@
     bisect:'每次二分当前 SSE 最大的簇。播放时观察哪一簇被拆开，以及子簇中心的移动。',
     route:'从一个簇开始，每次只拆开一个簇。关闭部分改进模块，可观察它们对结果的影响。',
     dbscan:'邻域内样本数达到 MinPts 的点为核心点。灰色点是未归入任何簇的噪声。',
-    spectral:'在近邻图的谱嵌入空间做普通 K-Means，用于对照递归二分的效果。',
+    spectral:'与完整路线 B 使用相同的拒分、近邻图和谱嵌入规则，最后改用普通 K-Means++。',
     single:'按两簇最近样本的距离合并。稀疏桥接点可能将不同簇串在一起。',ward:'每次优先合并使 SSE 增幅最小的两个簇。'};
 
   function notify(message, stay = false) {
@@ -51,7 +51,7 @@
       el(id).parentElement.hidden = m !== 'route' && !(m==='spectral' && id !== 'alpha');
     }
   }
-  const fmt = v => v == null ? '—' : Number(v.toPrecision(4)).toLocaleString('zh-CN',{maximumSignificantDigits:5});
+  const fmt = v => v == null ? '—' : v!==0 && Math.abs(v)<.0001 ? v.toExponential(2) : Number(v.toPrecision(4)).toLocaleString('zh-CN',{maximumSignificantDigits:5});
   function display(r) {
     const prev = el('view').value;
     result = r;

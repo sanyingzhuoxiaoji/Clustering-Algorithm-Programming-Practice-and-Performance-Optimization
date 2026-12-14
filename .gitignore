@@ -1,6 +1,7 @@
 原始要求.txt
 /build/
-/dist/
+/dist/*
+!/dist/ClusterLab.exe
 __pycache__/
 *.pyc
 *.spec

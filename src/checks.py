@@ -22,6 +22,8 @@ class Clustering(unittest.TestCase):
                         self.assertTrue(np.all(before[labels != before] == frame['split']))
                         self.assertLessEqual(frame['cost'], steps[size - 2]['cost'] + 1e-7)
                 stats = result['metrics']
+                if key in ('bridge', 'noisy'):
+                    self.assertGreater(stats['f1'], .45)
                 if key in ('moons', 'circles', 'rings', 'blobs', 'bridge'):
                     self.assertGreater(stats['ari'], .80)
                     self.assertGreater(stats['coverage'], .75)

@@ -73,7 +73,7 @@ def run(p):
     compact = bool(p.get('compact'))
     options = dict(k=number('k', default_k, 2, 15), seed=seed, restarts=number('restarts', 5, 1, 30),
                    neighbors=number('neighbors', 10, 2, 50), alpha=number('alpha', 1, 0, 5, float),
-                   cutoff=number('cutoff', 3, 1, 20, float), eps=number('eps', default_eps, 1e-8, 100, float),
+                   cutoff=number('cutoff', 2.6, 1, 20, float), eps=number('eps', default_eps, 1e-8, 100, float),
                    minpts=number('minpts', 5, 2, 100), modules=p.get('modules', '1234'), trace=not compact)
     # 请求串行执行；记录求解期间可追踪的峰值分配，不等同于整个进程的 RSS。
     tracemalloc.start()

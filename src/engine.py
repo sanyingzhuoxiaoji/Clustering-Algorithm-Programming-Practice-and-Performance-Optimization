@@ -25,7 +25,9 @@ def local_scale(X, neighbors):
     distances, ids = cKDTree(X).query(X, k=min(len(X), neighbors + 1))
     radius = np.maximum(distances[:, -1], 1e-10)
     median = np.median(radius)
-    reference = np.sqrt(median * np.median(radius[ids[:, 1:]], axis=1))
+    # 邻域中的桥接点可能彼此相邻，纯局部比值会掩盖整条稀疏链。
+    local = np.median(radius[ids[:, 1:]], axis=1)
+    reference = median ** .75 * local ** .25
     return radius, reference / radius
 
 
@@ -82,11 +84,11 @@ def initialize(X, k, rng, prior):
     return selected
 
 
-def solve(X, method, k, seed=42, restarts=5, neighbors=10, alpha=1., cutoff=3.,
+def solve(X, method, k, seed=42, restarts=5, neighbors=10, alpha=1., cutoff=2.6,
           eps=.25, minpts=5, modules='1234', trace=True):
     rng = np.random.default_rng(seed)
     n = len(X)
-    active = modules if method == 'route' else ('4' if method == 'spectral' else '')
+    active = modules if method == 'route' else ('34' if method == 'spectral' else '')
     steps, edges = [], []
     embedding = density = None
     iterations = 0
@@ -120,6 +122,10 @@ def solve(X, method, k, seed=42, restarts=5, neighbors=10, alpha=1., cutoff=3.,
             train = embedding
             edges = [(int(ids[i]), int(ids[j]), float(w)) for i, j, w in links]
 
+        if method == 'spectral':
+            # 与完整路线 B 共用拒分和构图规则，仅把末端替换为非加权的普通 K-Means++。
+            weights.fill(1.)
+
         def lloyd(rows, groups, record=False):
             """多次重启，仅保留最终目标最小的那一轮的真实轨迹。"""
             nonlocal iterations
@@ -145,8 +151,11 @@ def solve(X, method, k, seed=42, restarts=5, neighbors=10, alpha=1., cutoff=3.,
                     if previous is not None and np.array_equal(z, previous):
                         break
                     iterations += 1
+                    if record:
+                        original = np.full(n, -1)
+                        original[rows] = z
                     if record and not history:
-                        history.append(dict(labels=z, centers=A[start], paths=[], split=None,
+                        history.append(dict(labels=original, centers=A[start], paths=[], split=None,
                                             cost=float(w @ dist[np.arange(len(z)), z])))
                     masks = [z == j for j in range(groups)]
                     centers = np.array([mean(Z[g], w[g]) for g in masks])
@@ -155,7 +164,7 @@ def solve(X, method, k, seed=42, restarts=5, neighbors=10, alpha=1., cutoff=3.,
                     if trace:
                         paths.append(centers if train is X else np.array([mean(A[g], w[g]) for g in masks]))
                     if record:
-                        history.append(dict(labels=z, centers=paths[-1], paths=[], split=None, cost=loss))
+                        history.append(dict(labels=original, centers=paths[-1], paths=[], split=None, cost=loss))
                     previous = z
                 if best is None or loss < best.cost:
                     best = Partition(z, loss, list(np.swapaxes(paths, 0, 1)) if trace else [])
@@ -167,7 +176,8 @@ def solve(X, method, k, seed=42, restarts=5, neighbors=10, alpha=1., cutoff=3.,
             return best
 
         if method in ('km', 'plus', 'spectral'):
-            labels = lloyd(ids, k, trace).labels
+            labels = np.full(n, -1)
+            labels[ids] = lloyd(ids, k, trace).labels
         elif method in ('bisect', 'route'):
             labels = np.full(n, -1)
             labels[ids] = 0
