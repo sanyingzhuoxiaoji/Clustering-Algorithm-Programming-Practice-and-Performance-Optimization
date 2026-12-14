@@ -1,0 +1,8 @@
+原始要求.txt
+/build/
+/dist/
+__pycache__/
+*.pyc
+*.spec
+*.zip
+

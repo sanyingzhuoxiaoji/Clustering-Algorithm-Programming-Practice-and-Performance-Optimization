@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>聚类实验室 · 智能数据分析</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<script src="plots.js" defer></script><script src="experiments.js" defer></script><script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 7H17V16H6ZM17 16V26H25M17 16H25" fill="none" stroke="#8bb4f9" stroke-width="2"/><g fill="#2364cc"><circle cx="6" cy="7" r="4"/><circle cx="6" cy="16" r="4"/><circle cx="25" cy="16" r="4"/></g><circle cx="25" cy="26" r="4" fill="#e47731"/></svg>聚类实验室</div>
+  <nav><button id="labTab" aria-pressed="true">过程回放</button><button id="expTab" aria-pressed="false" disabled>对比实验</button></nav>
+  <button class="plain" id="exit">退出程序</button>
+</header>
+<main id="lab">
+  <aside>
+    <form id="params">
+      <label>测试样例<select id="key" required></select></label>
+      <label>聚类算法<select id="method" required></select></label>
+      <div class="pair"><label id="kRow">目标簇数 K<input id="k" type="number" min="2" max="15" value="5" required></label><label>随机种子<input id="seed" type="number" min="0" max="4294967295" value="42" required></label></div>
+      <fieldset id="route"><legend>改进模块</legend>
+        <label><input type="checkbox" value="1" checked>密度感知初始化</label>
+        <label><input type="checkbox" value="2" checked>最大分裂收益</label>
+        <label><input type="checkbox" value="3" checked>密度加权与噪声识别</label>
+        <label><input type="checkbox" value="4" checked>近邻图谱嵌入</label>
+      </fieldset>
+      <div class="pair" id="dbParams" hidden><label>半径 Eps<input id="eps" type="number" min="0.00000001" max="100" step="any" value="0.25" required></label><label>MinPts<input id="minpts" type="number" min="2" max="100" value="5" required></label></div>
+      <details id="advanced"><summary>算法参数</summary>
+        <div class="pair"><label>重启次数<input id="restarts" type="number" min="1" max="30" value="5" required></label><label>近邻数<input id="neighbors" type="number" min="2" max="50" value="10" required></label><label>密度指数 α<input id="alpha" type="number" min="0" max="5" step="0.1" value="1" required></label><label>噪声阈值<input id="cutoff" type="number" min="1" max="20" step="0.1" value="3" required></label></div>
+      </details>
+      <button type="submit" id="apply" disabled>运行聚类</button>
+    </form>
+    <p class="muted" id="hint"></p>
+  </aside>
+  <article>
+    <div class="topline"><div><h1 id="heading">正在载入样例…</h1><div id="meta" class="muted"></div></div>
+      <div class="tools"><button id="picture" disabled>导出 SVG</button><button id="sheet" disabled>导出 CSV</button></div>
+    </div>
+    <div class="paper">
+      <div class="chartBar"><select id="view" aria-label="图表类型"></select><label id="angleRow" hidden>旋转<input id="angle" type="range" min="0" max="360" value="35"></label><span id="stage"></span></div>
+      <div id="canvas" aria-live="off"></div>
+      <div class="transport">
+        <button id="back" aria-label="上一步" title="上一步"><svg viewBox="0 0 20 20"><path d="M14 4L7 10l7 6"/></svg></button>
+        <button id="play" aria-label="播放" title="播放"><svg viewBox="0 0 20 20"><path d="M6 4L16 10L6 16Z"/></svg></button>
+        <button id="next" aria-label="下一步" title="下一步"><svg viewBox="0 0 20 20"><path d="M6 4L13 10L6 16"/></svg></button>
+        <input type="range" id="scrub" min="0" max="0" value="0" aria-label="回放进度">
+        <output id="position"></output><select id="speed" aria-label="播放速度"><option value="1800">0.5×</option><option value="900" selected>1×</option><option value="450">2×</option></select>
+      </div>
+    </div>
+    <div class="summary"><h2>最终结果</h2><div id="scores"></div></div>
+    <details class="explainer"><summary>指标口径与样例说明</summary>
+      <p>二维合成样例保留原坐标；Iris、Wine 按列标准化，所有回放步骤使用同一个 PCA 投影。簇编号仅表示分组，−1 为噪声。真实标签不参与拟合。</p>
+      <p>ARI 和 NMI 只在有真实类别的样本上比较，误拒绝的样本仍按预测的 −1 参与。噪声 F1 把注入的噪声和桥接点视为正例。覆盖率是分到有效簇的样本比例。</p>
+      <p>结果区的 SSE、轮廓、DB、CH 均在输入特征空间对未拒绝样本计算，覆盖率不同时不能只比较这些数值。过程曲线记录训练空间实际代价，使用密度权重或谱嵌入后与原空间 SSE 不同。计时包含求解及记录开销，不含评价和绘图；内存为求解期间可追踪分配峰值，不等于进程总内存。不可计算的指标显示为 —。</p>
+    </details>
+  </article>
+</main>
+<section id="experiments" hidden></section>
+<div id="notice" role="status" hidden></div>
+</body></html>
