@@ -2,7 +2,7 @@
 
 约定
 ----
-* 所有特征均为原始单位，本模块不做任何标准化；标准化由调用方在聚类前完成。
+* 所有特征均为原始单位，本模块不做任何标准化（真实数据是否标准化由调用方决定）。
 * 真实标签 y：0,1,2,… 表示结构簇，-1 表示额外注入的噪声点 / 桥接点。
 * CSV 为 UTF-8（带 BOM，便于 Excel 直接打开），首行是“特征名…,真实标签”。
 
@@ -18,19 +18,21 @@ import numpy as np
 # ---------------------------------------------------------------- 样例目录与默认参数
 
 # id -> (中文名, 建议 K, 建议 eps)
-# eps 的含义：对“默认参数生成的样例”做 z 分数标准化后，按 k 距离图拐点估计的 DBSCAN 半径（minpts=5）。
-# 重新生成（改 n / noise / bridges）后密度会变，可改用 suggest_eps(X) 现算。
+# eps 的含义：默认参数生成的样例在 minpts=5 时 DBSCAN 的经验半径（按 k 距离图选取）。
+#   合成样例：原始坐标单位（各维同量纲，聚类前不再标准化）
+#   iris / wine：z 分数标准化之后的单位
+# 重新生成（改 n / noise / bridges）后密度会变，可用 suggest_eps(X) 重新估计。
 CATALOG = {
-    "blobs":   ("高斯团簇（5簇）", 5, 0.0),
-    "density": ("密度差异（4簇）", 4, 0.0),
-    "unequal": ("规模不等（4簇）", 4, 0.0),
-    "noisy":   ("含噪团簇（4簇）", 4, 0.0),
-    "bridge":  ("桥接连通（3簇）", 3, 0.0),
-    "moons":   ("双月牙（2簇）", 2, 0.0),
-    "circles": ("同心圆（2簇）", 2, 0.0),
-    "rings":   ("同心圆环（3簇）", 3, 0.0),
-    "iris":    ("鸢尾花（3类）", 3, 0.0),
-    "wine":    ("葡萄酒（3类）", 3, 0.0),
+    "blobs":   ("高斯团簇（5簇）", 5, 1.1),
+    "density": ("密度差异（4簇）", 4, 1.6),
+    "unequal": ("规模不等（4簇）", 4, 1.2),
+    "noisy":   ("含噪团簇（4簇）", 4, 1.0),
+    "bridge":  ("桥接连通（3簇）", 3, 0.9),
+    "moons":   ("双月牙（2簇）", 2, 1.0),
+    "circles": ("同心圆（2簇）", 2, 1.0),
+    "rings":   ("同心圆环（3簇）", 3, 1.0),
+    "iris":    ("鸢尾花（3类）", 3, 0.9),
+    "wine":    ("葡萄酒（3类）", 3, 2.4),
 }
 
 # 导出内置样例时使用的生成参数；generate(key) 省略参数时也取这里的值。
@@ -45,8 +47,8 @@ DEFAULTS = {
     "noisy":   dict(n=300, seed=42, noise=0.15, bridges=0),
     "bridge":  dict(n=300, seed=42, noise=0.00, bridges=24),
     "moons":   dict(n=320, seed=42, noise=0.00, bridges=0),
-    "circles": dict(n=340, seed=42, noise=0.00, bridges=0),
-    "rings":   dict(n=360, seed=42, noise=0.00, bridges=0),
+    "circles": dict(n=400, seed=42, noise=0.00, bridges=0),
+    "rings":   dict(n=420, seed=42, noise=0.00, bridges=0),
     "iris":    dict(n=150, seed=42, noise=0.00, bridges=0),   # 完整 150 条
     "wine":    dict(n=178, seed=42, noise=0.00, bridges=0),   # 完整 178 条
 }
@@ -170,39 +172,40 @@ def _gen_bridge(rng, n, bridges):
 
 
 def _gen_moons(rng, n, bridges):
-    """两个相互咬合的半圆月牙（噪声 σ=0.45）。"""
+    """两个相互咬合的半圆月牙（半径 4.5，噪声 σ=0.35，最近处间隙 3.15）。"""
     m0, m1 = _counts(n, [1, 1])
     t0 = rng.uniform(0, np.pi, m0)
     t1 = rng.uniform(0, np.pi, m1)
-    upper = np.column_stack([4.5 * np.cos(t0), 4.5 * np.sin(t0)])
+    upper = np.column_stack([4.5 * np.cos(t0), 4.5 * np.sin(t0) + 0.9])       # 上月牙抬高一截
     lower = np.column_stack([4.5 * (1 - np.cos(t1)), 4.5 * (0.5 - np.sin(t1))])
-    X = np.vstack([upper, lower]) + rng.normal(0, 0.45, (n, 2)) + (-2.25, -1.125)
+    X = np.vstack([upper, lower]) + rng.normal(0, 0.35, (n, 2)) + (-2.25, -1.575)
     return X, np.concatenate([np.zeros(m0, dtype=int), np.ones(m1, dtype=int)])
+
+
+def _ring(rng, m, radius, noise):
+    """一圈 m 个点：角度近似等距并随机抖动，径向加高斯噪声。"""
+    theta = 2 * np.pi * (np.arange(m) + rng.uniform(0.1, 0.9, m)) / m
+    r = radius + rng.normal(0, noise, m)
+    return np.column_stack([r * np.cos(theta), r * np.sin(theta)])
 
 
 def _gen_circles(rng, n, bridges):
-    """内部实心圆盘 + 外部细圆环，两者同心。"""
+    """内部实心圆盘（半径 2.2）+ 外部细圆环（半径 6.0），两者同心。"""
     m0, m1 = _counts(n, [1, 1])
-    r = 2.3 * np.sqrt(rng.uniform(0, 1, m0))                       # 圆盘内面积均匀
+    r = 2.2 * np.sqrt(rng.uniform(0, 1, m0))                       # 圆盘内面积均匀
     theta = rng.uniform(0, 2 * np.pi, m0)
     disk = np.column_stack([r * np.cos(theta), r * np.sin(theta)])
-    theta = rng.uniform(0, 2 * np.pi, m1)
-    radius = 6.2 + rng.normal(0, 0.22, m1)                         # 圆环带径向噪声
-    ring = np.column_stack([radius * np.cos(theta), radius * np.sin(theta)])
-    X = np.vstack([disk, ring])
+    X = np.vstack([disk, _ring(rng, m1, 6.0, 0.2)])
     return X, np.concatenate([np.zeros(m0, dtype=int), np.ones(m1, dtype=int)])
 
 
-_RING_RADII = (2.4, 4.6, 6.8)
+_RING_RADII = (1.4, 3.8, 6.2)
 
 
 def _gen_rings(rng, n, bridges):
     """三层同心圆环，各环点数与周长（半径）成正比。"""
     parts = _counts(n, _RING_RADII)
-    theta = rng.uniform(0, 2 * np.pi, n)
-    base = np.concatenate([np.full(m, r) for m, r in zip(parts, _RING_RADII)])
-    radius = base + rng.normal(0, 0.16, n)
-    X = np.column_stack([radius * np.cos(theta), radius * np.sin(theta)])
+    X = np.vstack([_ring(rng, m, r, 0.11) for m, r in zip(parts, _RING_RADII)])
     y = np.concatenate([np.full(m, k) for k, m in enumerate(parts)])
     return X, y
 
@@ -286,20 +289,17 @@ def generate(key, n=None, seed=None, noise=None, bridges=None):
 
 
 def suggest_eps(X, minpts=5):
-    """估计 DBSCAN 的 eps：对 X 做 z 分数标准化（与聚类前的标准化一致），
-    取每个点到第 (minpts-1) 个近邻的距离，升序排列后取 k 距离曲线的拐点。"""
-    Z = (X - X.mean(axis=0)) / X.std(axis=0)
-    dist = np.sqrt(((Z[:, None, :] - Z[None, :, :]) ** 2).sum(axis=-1))
+    """粗估 DBSCAN 的 eps（重新生成样例后密度变了可用）：在传入 X 的量纲下，
+    取每个点到第 (minpts-1) 个近邻距离的 90% 分位，再放大到 1.3 倍。"""
+    dist = np.sqrt(((X[:, None, :] - X[None, :, :]) ** 2).sum(axis=-1))
     kdist = np.sort(dist, axis=1)[:, minpts - 1]
-    kdist.sort()
-    curve = (kdist - kdist[0]) / (kdist[-1] - kdist[0])       # 归一化到 [0, 1]
-    return float(kdist[np.argmax(curve - np.linspace(0, 1, len(curve)))])
+    return float(1.3 * np.percentile(kdist, 90))
 
 
 # ---------------------------------------------------------------- 导出脚本
 
 def _export():
-    """导出全部内置样例到 sample/<id>.csv，并打印建议 eps 供校对 CATALOG。"""
+    """导出全部内置样例到 sample/<id>.csv，并打印样例概况。"""
     from sklearn import datasets          # 只有导出模式需要 scikit-learn
 
     SAMPLE_DIR.mkdir(parents=True, exist_ok=True)
@@ -317,9 +317,7 @@ def _export():
             writer.writerow([*FEATURES[key], _CSV_LABEL])
             for row, label in zip(X, y):
                 writer.writerow([*(repr(float(v)) for v in row), int(label)])
-        guess = suggest_eps(X)
-        print(f"{key:8s} {name}  n={len(y)} d={X.shape[1]}  建议K={k}  eps={guess:.3f}"
-              f"{'' if abs(guess - eps) < 0.0006 else f'  (CATALOG 中为 {eps})'}")
+        print(f"{key:8s} {name}  n={len(y)} d={X.shape[1]}  建议K={k}  eps={eps}")
 
 
 if __name__ == "__main__":
