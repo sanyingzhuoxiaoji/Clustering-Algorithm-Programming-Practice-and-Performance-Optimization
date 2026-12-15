@@ -2,6 +2,10 @@
 (() => {
   const el = id => document.getElementById(id);
   let catalog, methods, result, index = 0, timer, noticeTimer;
+  const charts = new Map();
+  const fixed = new Set(['truth','silhouette','density','graph']);
+  const zoom = el('zoom'), transport = document.querySelector('.transport');
+  let focusView;
   const views = {scatter:'散点与质心轨迹',tree:'二分树状图',heat:'聚类热力图',radar:'群体雷达图',
     sse:'训练代价变化',density:'局部密度',graph:'近邻关系图',embed:'谱嵌入',three:'三维 PCA',
     silhouette:'最终轮廓系数',truth:'真实分组'};
@@ -15,9 +19,10 @@
 
   function notify(message, stay = false) {
     clearTimeout(noticeTimer);
-    el('notice').textContent = message;
-    el('notice').hidden = false;
-    if (!stay) noticeTimer = setTimeout(() => el('notice').hidden = true, 5500);
+    const notice = el(zoom.open ? 'zoomNotice' : 'notice');
+    notice.textContent = message;
+    notice.hidden = false;
+    if (!stay) noticeTimer = setTimeout(() => notice.hidden = true, 5500);
   }
   async function request(path, data = {}) {
     const response = await fetch('/' + path, {method:'POST',headers:{'X-Cluster':'lab','Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -52,8 +57,8 @@
     }
   }
   const fmt = v => v == null ? '—' : v!==0 && Math.abs(v)<.0001 ? v.toExponential(2) : Number(v.toPrecision(4)).toLocaleString('zh-CN',{maximumSignificantDigits:5});
-  function display(r) {
-    const prev = el('view').value;
+  function display(r,autoplay) {
+    pause();
     result = r;
     const valid = Object.entries(views).filter(([key])=>{
       switch(key){
@@ -67,9 +72,30 @@
         default:return true;
       }
     });
-    options(el('view'),Object.fromEntries(valid));
-    if(valid.some(([key])=>key===prev)) el('view').value=prev;
-    if(r.variance.length) el('view').options[0].text='二维 PCA 与质心轨迹';
+    charts.clear();
+    const grid=el('canvas');
+    grid.style.setProperty('--columns',valid.length>9?4:valid.length>6?3:2);
+    grid.replaceChildren(...valid.map(([key,label])=>{
+      const button=document.createElement('button'), title=document.createElement('span'), plot=document.createElement('span');
+      const name=key==='scatter' && r.variance.length?'二维 PCA 与质心轨迹':label;
+      title.textContent=name;
+      button.className='tile';
+      button.dataset.view=key;
+      button.setAttribute('aria-label',`放大${name}`);
+      plot.className='mini';
+      button.append(title,plot);
+      charts.set(key,plot);
+      button.onclick=()=>{
+        focusView=key;
+        el('zoomTitle').textContent=name;
+        el('angleRow').hidden=key!=='three';
+        el('largePlot').replaceChildren(plot.firstElementChild.cloneNode(true));
+        el('notice').hidden=el('zoomNotice').hidden=true;
+        zoom.append(transport);
+        zoom.showModal();
+      };
+      return button;
+    }));
     el('heading').textContent = r.name;
     const modules = ['密度初始化','最大分裂收益','密度加权与噪声识别','谱嵌入'];
     const desc = r.method==='route' ? ` · ${[...r.params.modules].map(x=>modules[x-1]).join(' + ') || '未启用改进模块'}` : '';
@@ -83,13 +109,18 @@
       slot.append(value);return slot;
     }));
     el('scrub').max=r.steps.length-1;
-    el('picture').disabled=el('sheet').disabled=false;
-    draw(r.steps.length-1);
+    el('sheet').disabled=false;
+    transport.hidden=r.steps.length===1;
+    draw(autoplay?0:r.steps.length-1);
+    if(autoplay && !transport.hidden && !el('lab').hidden)play();
+  }
+  function renderChart(key,plot){
+    plot.innerHTML=window.plot(key,result,index,+el('angle').value*Math.PI/180);
+    if(zoom.open && focusView===key)el('largePlot').replaceChildren(plot.firstElementChild.cloneNode(true));
   }
   function draw(i) {
     if(!result) return;
-    const last = result.steps.length-1, v=el('view').value;
-    const fixed = ['truth','silhouette','density','graph'].includes(v) || !last;
+    const last = result.steps.length-1;
     index=Math.min(last,Math.max(i,0));
     const frame=result.steps[index];
     const count=new Set(frame.labels.filter(l=>l>=0)).size;
@@ -97,11 +128,11 @@
     el('position').value=`${index+1} / ${last+1}`;
     el('back').disabled = index===0;
     el('next').disabled = index===last;
-    el('angleRow').hidden = v!=='three';
-    el('play').parentElement.hidden=fixed;
-    el('stage').textContent = fixed ? views[v] + (last ? '' : ` · ${count} 个簇`) :
+    el('stage').textContent = !last ? `聚类结果 · ${count} 个簇` :
       `${index===0?'初始化':frame.split==null?`迭代 ${index}`:`第 ${index} 次分裂`} · ${count} 个簇 · 代价 ${fmt(frame.cost)}`;
-    el('canvas').innerHTML=window.plot(v,result,index,+el('angle').value*Math.PI/180);
+    for(const [key,plot] of charts){
+      if(!plot.firstChild || !fixed.has(key))renderChart(key,plot);
+    }
   }
   function pause(){
     clearInterval(timer);timer=null;
@@ -120,9 +151,17 @@
     event?.preventDefault();pause();
     const p=params();
     el('params').inert=true;el('apply').textContent='计算中…';
-    try { el('notice').hidden=true; display(await run(p)); }
+    el('canvas').inert=transport.inert=true;
+    try {
+      el('notice').hidden=true;
+      display(await run(p),Boolean(event));
+      if(event && matchMedia('(max-width:760px)').matches)el('heading').scrollIntoView();
+    }
     catch(e){notify('运行失败：'+e.message,true);}
-    finally {el('params').inert=false;el('apply').textContent='运行聚类';}
+    finally {
+      el('params').inert=el('canvas').inert=transport.inert=false;
+      el('apply').textContent='运行聚类';
+    }
   }
   function tab(compare){
     pause();el('labTab').setAttribute('aria-pressed',!compare);el('expTab').setAttribute('aria-pressed',compare);
@@ -135,9 +174,15 @@
   el('back').onclick=()=>{pause();draw(index-1);};el('next').onclick=()=>{pause();draw(index+1);};
   el('play').onclick=play;el('speed').onchange=()=>{if(timer){pause();play();}};
   el('scrub').oninput=e=>{pause();draw(+e.target.value);};
-  el('view').onchange=()=>{pause();draw(index);};el('angle').oninput=()=>draw(index);
-  const title=()=>`${result.key}_${methods[result.method]}_${el('view').value}_${index+1}`;
-  el('picture').onclick=()=>window.saveFile(title()+'.svg',el('canvas').querySelector('svg').outerHTML);
+  el('angle').oninput=()=>renderChart('three',charts.get('three'));
+  el('closeZoom').onclick=()=>zoom.close();
+  zoom.onclose=()=>{
+    el('canvas').after(transport);
+    el('largePlot').replaceChildren();
+    focusView=null;
+  };
+  const title=()=>`${result.key}_${methods[result.method]}`;
+  el('picture').onclick=()=>window.saveFile(`${title()}_${focusView}_${index+1}.svg`,charts.get(focusView).firstElementChild.outerHTML);
   el('sheet').onclick=()=>{
     const r=result;
     const rows=[['样本',...r.names,'真实标签',...r.steps.map((_,i)=>`步骤${i+1}`),'最终标签','轮廓系数']];

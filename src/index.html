@@ -34,10 +34,10 @@
   </aside>
   <article>
     <div class="topline"><div><h1 id="heading">正在载入样例…</h1><div id="meta" class="muted"></div></div>
-      <div class="tools"><button id="picture" disabled>导出 SVG</button><button id="sheet" disabled>导出 CSV</button></div>
+      <div class="tools"><button id="sheet" disabled>导出 CSV</button></div>
     </div>
     <div class="paper">
-      <div class="chartBar"><select id="view" aria-label="图表类型"></select><label id="angleRow" hidden>旋转<input id="angle" type="range" min="0" max="360" value="35"></label><span id="stage"></span></div>
+      <div class="chartBar"><strong id="stage"></strong><span>点击图表放大或导出 SVG</span></div>
       <div id="canvas" aria-live="off"></div>
       <div class="transport">
         <button id="back" aria-label="上一步" title="上一步"><svg viewBox="0 0 20 20"><path d="M14 4L7 10l7 6"/></svg></button>
@@ -55,6 +55,15 @@
     </details>
   </article>
 </main>
+<dialog id="zoom" aria-labelledby="zoomTitle">
+  <div class="chartBar">
+    <h2 id="zoomTitle"></h2>
+    <label id="angleRow" hidden>旋转<input id="angle" type="range" min="0" max="360" value="35"></label>
+    <div class="tools"><button id="picture">导出 SVG</button><button id="closeZoom" autofocus>返回总览</button></div>
+  </div>
+  <div id="largePlot"></div>
+  <div id="zoomNotice" role="status" hidden></div>
+</dialog>
 <section id="experiments" hidden></section>
 <div id="notice" role="status" hidden></div>
 </body></html>
