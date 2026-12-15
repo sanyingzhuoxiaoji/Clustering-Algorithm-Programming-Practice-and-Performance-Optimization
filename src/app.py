@@ -28,7 +28,7 @@ def export(name, text):
     suffix = Path(name).suffix.lower()
     if suffix not in ('.csv', '.svg'):
         raise ValueError('只支持 CSV 和 SVG')
-    stem = ''.join(c for c in Path(name).stem if c.isalnum() or c in ' _-.')[:80]
+    stem = ''.join(c for c in Path(name).stem if c.isalnum() or c in ' _-.+')[:80]
     path = folder / f'{time.strftime("%Y%m%d_%H%M%S")}_{stem}_{secrets.token_hex(2)}{suffix}'
     with path.open('x', encoding='utf-8-sig' if suffix == '.csv' else 'utf-8') as f:
         f.write(text.removeprefix('\ufeff'))

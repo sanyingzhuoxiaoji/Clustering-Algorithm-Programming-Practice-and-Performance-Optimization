@@ -4,7 +4,7 @@ window.initExperiments = function(root, catalog, methods, getParams, run) {
     coverage:'覆盖率',f1:'噪声 F1 ↑',noise:'噪声点',iterations:'迭代次数',ms:'用时 (ms)',mb:'峰值 (MiB)'};
   const modes = {compare:'算法对比',ablate:'模块消融',noise:'噪声比例',bridges:'桥接点数量',n:'数据规模'};
   const levels = {noise:[0,.05,.1,.2,.3,.4], bridges:[0,6,12,24,36,48], n:[120,240,480,720,960]};
-  const short = {km:'K-Means',plus:'K-Means++',bisect:'二分',route:'路线 B',single:'单链接',ward:'Ward',spectral:'谱聚类',dbscan:'DBSCAN'};
+  const short = {...methods,single:'单链接',ward:'Ward'};
   const opts = obj => Object.entries(obj).map(([key,text])=>`<option value="${key}">${text}</option>`).join('');
   root.innerHTML=`<h1>对比实验</h1><form class="expPick">
     <label>实验类型<select id="mode">${opts(modes)}</select></label>
@@ -23,7 +23,7 @@ window.initExperiments = function(root, catalog, methods, getParams, run) {
     if(levels[mode])q('dataset').value={noise:'noisy',bridges:'bridge',n:'blobs'}[mode];
     q('metric').value=mode==='n'?'ms':'ari';
     q('scope').textContent=(mode==='ablate'?'M1 密度初始化、M2 最大分裂收益、M3 密度加权与拒分、M4 谱嵌入。':
-      levels[mode]?'每个档位在同一批生成样本上对比 8 种方法。':'使用固定 CSV 样例。')+'使用样例建议 K 和 Eps、过程页的其他参数，路线 B 默认启用全部模块。重复实验依次增加种子，图示首轮散点和均值 ± 总体标准差。';
+      levels[mode]?'每个档位在同一批生成样本上对比 8 种方法。':'使用固定 CSV 样例。')+`使用样例建议的 K 和 Eps，其他参数取自过程回放页。${methods.route}${mode==='ablate'?'按不同模块组合运行':'默认启用全部模块'}。重复实验依次增加种子，图示首轮散点和均值 ± 总体标准差。`;
   }
   q('mode').onchange=scope;scope();
   const fmt=x=>x==null?'—':Number(x.toPrecision(4)).toString();
@@ -135,7 +135,7 @@ window.initExperiments = function(root, catalog, methods, getParams, run) {
           const args={...p,key,k,eps,method,modules,compact:true,seed:(p.seed+i)>>>0};
           if(level!=null)args[mode]=level;
           jobs.push({args,group:level==null?name:mode==='noise'?`${Math.round(level*100)}%`:`${modes[mode]} ${level}`,
-            algorithm:mode==='ablate'?modules?'M'+modules:'无模块':short[method]});
+            algorithm:mode==='ablate'?modules?[...modules].map(x=>'M'+x).join('+'):'无模块':short[method]});
         }
       }
     }
@@ -159,7 +159,7 @@ window.initExperiments = function(root, catalog, methods, getParams, run) {
   q('saveChart').onclick=()=>window.saveFile(`${activeMode}_${q('metric').value}.svg`,chart);
   q('saveData').onclick=()=>{
     const cols=Object.keys(records[0].args), vals=Object.keys(records[0].metrics);
-    const rows=[['group','algorithm',...cols,...vals],...records.map(r=>[r.group,r.algorithm,...cols.map(k=>r.args[k]),...vals.map(k=>r.metrics[k])])];
+    const rows=[['group','algorithm',...cols,...vals],...records.map(r=>[r.group,r.algorithm,...cols.map(k=>k==='method'?methods[r.args[k]]:r.args[k]),...vals.map(k=>r.metrics[k])])];
     window.saveFile(activeMode+'.csv',rows.map(row=>row.join(',')).join('\r\n'));
   };
 };

@@ -123,7 +123,7 @@ def solve(X, method, k, seed=42, restarts=5, neighbors=10, alpha=1., cutoff=2.6,
             edges = [(int(ids[i]), int(ids[j]), float(w)) for i, j, w in links]
 
         if method == 'spectral':
-            # 与完整路线 B 共用拒分和构图规则，仅把末端替换为非加权的普通 K-Means++。
+            # 与改良二分K-Means 共用噪声识别和构图规则，最后改用非加权的 K-Means++。
             weights.fill(1.)
 
         def lloyd(rows, groups, record=False):

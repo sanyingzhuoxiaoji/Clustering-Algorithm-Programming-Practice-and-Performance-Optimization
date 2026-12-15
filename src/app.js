@@ -10,7 +10,7 @@
     bisect:'每次二分当前 SSE 最大的簇。播放时观察哪一簇被拆开，以及子簇中心的移动。',
     route:'从一个簇开始，每次只拆开一个簇。关闭部分改进模块，可观察它们对结果的影响。',
     dbscan:'邻域内样本数达到 MinPts 的点为核心点。灰色点是未归入任何簇的噪声。',
-    spectral:'与完整路线 B 使用相同的拒分、近邻图和谱嵌入规则，最后改用普通 K-Means++。',
+    spectral:'与改良二分K-Means 使用相同的噪声识别、近邻图和谱嵌入规则，最后用 K-Means++ 直接划分为 K 个簇。',
     single:'按两簇最近样本的距离合并。稀疏桥接点可能将不同簇串在一起。',ward:'每次优先合并使 SSE 增幅最小的两个簇。'};
 
   function notify(message, stay = false) {
@@ -71,7 +71,8 @@
     if(valid.some(([key])=>key===prev)) el('view').value=prev;
     if(r.variance.length) el('view').options[0].text='二维 PCA 与质心轨迹';
     el('heading').textContent = r.name;
-    const desc = r.method==='route' ? ` · ${[...r.params.modules].map(x=>'M'+x).join(' + ') || '无改进模块'}` : '';
+    const modules = ['密度初始化','最大分裂收益','密度加权与噪声识别','谱嵌入'];
+    const desc = r.method==='route' ? ` · ${[...r.params.modules].map(x=>modules[x-1]).join(' + ') || '未启用改进模块'}` : '';
     el('meta').textContent = `${methods[r.method]}${desc} · ${r.X.length} 个样本 · ${r.names.length} 维 · 种子 ${r.params.seed}`;
     const scoreNames = {ari:'ARI ↑',nmi:'NMI ↑',sil:'轮廓系数 ↑',db:'DB ↓',ch:'CH ↑',sse:'原空间 SSE',
       coverage:'覆盖率',f1:'噪声 F1',noise:'噪声点',iterations:'迭代次数',ms:'用时 / ms',mb:'峰值 / MiB'};
@@ -135,7 +136,7 @@
   el('play').onclick=play;el('speed').onchange=()=>{if(timer){pause();play();}};
   el('scrub').oninput=e=>{pause();draw(+e.target.value);};
   el('view').onchange=()=>{pause();draw(index);};el('angle').oninput=()=>draw(index);
-  const title=()=>`${result.key}_${result.method}_${el('view').value}_${index+1}`;
+  const title=()=>`${result.key}_${methods[result.method]}_${el('view').value}_${index+1}`;
   el('picture').onclick=()=>window.saveFile(title()+'.svg',el('canvas').querySelector('svg').outerHTML);
   el('sheet').onclick=()=>{
     const r=result;

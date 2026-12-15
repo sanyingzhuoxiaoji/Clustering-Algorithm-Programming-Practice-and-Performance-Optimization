@@ -12,7 +12,7 @@ from data import CATALOG, load, generate
 from engine import solve
 
 METHODS = {'km': 'K-Means', 'plus': 'K-Means++', 'bisect': '二分 K-Means',
-           'route': '改进二分 · 路线 B', 'dbscan': 'DBSCAN', 'single': '层次聚类 · 单链接',
+           'route': '改良二分K-Means', 'dbscan': 'DBSCAN', 'single': '层次聚类 · 单链接',
            'ward': '层次聚类 · Ward', 'spectral': '谱聚类'}
 
 
