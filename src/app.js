@@ -74,7 +74,6 @@
     });
     charts.clear();
     const grid=el('canvas');
-    grid.style.setProperty('--columns',valid.length>9?4:valid.length>6?3:2);
     grid.replaceChildren(...valid.map(([key,label])=>{
       const button=document.createElement('button'), title=document.createElement('span'), plot=document.createElement('span');
       const name=key==='scatter' && r.variance.length?'二维 PCA 与质心轨迹':label;
